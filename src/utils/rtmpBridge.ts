@@ -44,6 +44,13 @@ export function startRtmpBridge(wsPort = 8080, sslOptions?: { key: string; cert:
   });
 
   const wss = new WebSocketServer({ server });
+  wss.on('error', (err: any) => {
+    if (err.code === 'EADDRINUSE') {
+      console.log(`[RTMP Bridge] WebSocket Port ${wsPort} is already in use.`);
+    } else {
+      console.warn(`[RTMP Bridge] WebSocket server warning:`, err.message);
+    }
+  });
   console.log(`[RTMP Bridge] Initializing WebSocket server on ws://localhost:${wsPort} using FFmpeg: ${FFMPEG_PATH}`);
 
   let wssSecure: WebSocketServer | null = null;
@@ -61,6 +68,13 @@ export function startRtmpBridge(wsPort = 8080, sslOptions?: { key: string; cert:
         }
       });
       wssSecure = new WebSocketServer({ server: secureServer });
+      wssSecure.on('error', (err: any) => {
+        if (err.code === 'EADDRINUSE') {
+          console.log(`[RTMP Bridge] Secure WebSocket Port ${wssPort} is already in use.`);
+        } else {
+          console.warn(`[RTMP Bridge] Secure WebSocket server warning:`, err.message);
+        }
+      });
       secureServer.listen(wssPort, '0.0.0.0', () => {
         console.log(`[LogosBridge RTMP Bridge] Secure WSS running on wss://localhost:${wssPort}`);
       });
