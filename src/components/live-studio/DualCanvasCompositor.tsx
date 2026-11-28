@@ -5010,10 +5010,13 @@ export const DualCanvasCompositor = forwardRef<DualCanvasCompositorRef, DualCanv
         const hostname = typeof window !== 'undefined' ? (window.location.hostname || 'localhost') : 'localhost';
         const sameOriginWsPort = typeof window !== 'undefined' ? (window.location.port || '8443') : '8443';
         const rawStoredHost = (typeof window !== 'undefined' ? localStorage.getItem('logosbridge_bridge_host') : null)?.trim();
-        const storedHost = rawStoredHost === '10.79.158.1' ? '10.103.48.1' : rawStoredHost;
+        const storedHost = (rawStoredHost === '10.79.158.1' || rawStoredHost === '10.103.48.1') ? 'logosbridge-production.up.railway.app' : (rawStoredHost || 'logosbridge-production.up.railway.app');
 
         // Build list of candidate bridge endpoints
         const candidates: string[] = [];
+
+        // Primary cloud bridge for mobile & global broadcasts
+        candidates.push('wss://logosbridge-production.up.railway.app');
 
         const addCandidateHost = (host: string, customWsPort = '8080', customWssPort = '8443') => {
           if (!host) return;

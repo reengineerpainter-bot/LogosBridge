@@ -361,10 +361,10 @@ export const LiveStudioView: React.FC<LiveStudioViewProps> = ({
   const [bridgeHost, setBridgeHost] = useState<string>(() => {
     try {
       const stored = localStorage.getItem('logosbridge_bridge_host');
-      if (stored && stored !== '10.79.158.1') return stored;
-      return '10.103.48.1';
+      if (stored && stored !== '10.79.158.1' && stored !== '10.103.48.1') return stored;
+      return 'logosbridge-production.up.railway.app';
     } catch {
-      return '10.103.48.1';
+      return 'logosbridge-production.up.railway.app';
     }
   });
 
