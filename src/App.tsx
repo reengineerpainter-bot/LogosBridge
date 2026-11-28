@@ -2489,6 +2489,7 @@ export default function App() {
   const [interlinearThirdLine, setInterlinearThirdLine] = useState<string>('kjv');
   const [openInterlinearMenuId, setOpenInterlinearMenuId] = useState<number | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [authPromptReason, setAuthPromptReason] = useState<string | null>(null);
   const [hasCompletedStartup, setHasCompletedStartup] = useState<boolean>(() => {
     try {
       return localStorage.getItem('logosbridge_startup_seen') === 'true';
@@ -3101,6 +3102,11 @@ export default function App() {
   }, []);
 
   const handleToggleQuickEditUserLexicon = (strongsNumber: string) => {
+    if (!firebaseUser) {
+      setAuthPromptReason('Sign in or create a free account to attach custom lexical meanings.');
+      setIsAuthModalOpen(true);
+      return;
+    }
     if (activeQuickEditStrongs === strongsNumber) {
       setActiveQuickEditStrongs(null);
       setActiveQuickEditText('');
@@ -3111,6 +3117,11 @@ export default function App() {
   };
 
   const handleSaveQuickEditUserLexicon = (strongsNumber: string) => {
+    if (!firebaseUser) {
+      setAuthPromptReason('Sign in or create a free account to attach custom lexical meanings.');
+      setIsAuthModalOpen(true);
+      return;
+    }
     saveUserLexiconMeaning(strongsNumber, activeQuickEditText);
     setActiveQuickEditStrongs(null);
     setActiveQuickEditText('');
@@ -3513,6 +3524,11 @@ export default function App() {
   };
 
   const startEditingNote = (verseNum: number, currentNote: string, snippet?: string, openCrossRef: boolean = false) => {
+    if (!firebaseUser) {
+      setAuthPromptReason('Sign in or create a free account to write and save personal theological notes & reflections.');
+      setIsAuthModalOpen(true);
+      return;
+    }
     setActiveDraftVerse(verseNum);
     setNoteDraftText(currentNote);
     setIsCrossRefOpen(openCrossRef);
@@ -5243,6 +5259,11 @@ export default function App() {
   };
 
   const setVerseHighlightColor = (verseNum: number, color: string) => {
+    if (!firebaseUser && color !== 'none') {
+      setAuthPromptReason('Sign in or create a free account to save verse highlights across devices.');
+      setIsAuthModalOpen(true);
+      return;
+    }
     const vNum = Number(verseNum);
     const chNum = Number(selectedChapter);
     const bName = (selectedBook || '').trim();
@@ -10155,6 +10176,7 @@ export default function App() {
               <div className="w-full max-w-md my-auto">
                 <AuthView 
                   currentUser={null}
+                  promptReason={authPromptReason}
                   onAvatarChange={(newAvatar) => {
                     setUserAvatar(newAvatar);
                     try {
@@ -10168,16 +10190,14 @@ export default function App() {
                       localStorage.setItem('logosbridge_auth_prompted_once', 'true');
                     } catch {}
                     setIsAuthModalOpen(false);
-                    setMainView('home');
-                    window.scrollTo({ top: 0, behavior: 'instant' });
+                    setAuthPromptReason(null);
                   }}
                   onClose={() => {
                     try {
                       localStorage.setItem('logosbridge_auth_prompted_once', 'true');
                     } catch {}
                     setIsAuthModalOpen(false);
-                    setMainView('home');
-                    window.scrollTo({ top: 0, behavior: 'instant' });
+                    setAuthPromptReason(null);
                   }}
                 />
               </div>
@@ -10251,6 +10271,11 @@ export default function App() {
         theme={theme}
         verseReference={activeStrongsData?.verseReference}
         initialDb={strongsStudyDb || globalStrongsDbCache}
+        currentUser={firebaseUser}
+        onRequestAuth={(reason) => {
+          setAuthPromptReason(reason);
+          setIsAuthModalOpen(true);
+        }}
       />
 
       {/* FULL GRAMMATICAL PARSING & MORPHOLOGY BREAKDOWN MODAL */}

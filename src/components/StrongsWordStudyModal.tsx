@@ -27,6 +27,8 @@ interface StrongsWordStudyModalProps {
   theme?: 'light' | 'dark';
   verseReference?: string;
   initialDb?: StrongsStudyDatabase | null;
+  currentUser?: any;
+  onRequestAuth?: (reason: string) => void;
 }
 
 let moduleStrongsDbCache: StrongsStudyDatabase | null = null;
@@ -70,7 +72,9 @@ export const StrongsWordStudyModal: React.FC<StrongsWordStudyModalProps> = ({
   originalValue,
   theme = 'light',
   verseReference,
-  initialDb
+  initialDb,
+  currentUser,
+  onRequestAuth
 }) => {
   const activeDb = initialDb || moduleStrongsDbCache;
   if (initialDb && !moduleStrongsDbCache) {
@@ -331,6 +335,10 @@ export const StrongsWordStudyModal: React.FC<StrongsWordStudyModalProps> = ({
                           <button
                             type="button"
                             onClick={() => {
+                              if (!currentUser) {
+                                onRequestAuth?.('Sign in or create a free account to attach custom lexical meanings.');
+                                return;
+                              }
                               setDraftUserMeaning(userMeaning);
                               setIsEditingUserMeaning(true);
                             }}
@@ -406,6 +414,10 @@ export const StrongsWordStudyModal: React.FC<StrongsWordStudyModalProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          if (!currentUser) {
+                            onRequestAuth?.('Sign in or create a free account to attach custom lexical meanings.');
+                            return;
+                          }
                           setDraftUserMeaning('');
                           setIsEditingUserMeaning(true);
                         }}

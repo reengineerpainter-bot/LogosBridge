@@ -18,7 +18,8 @@ import {
   Edit2,
   Camera,
   Upload,
-  Loader2
+  Loader2,
+  Sparkles
 } from 'lucide-react';
 
 export interface LogosUser {
@@ -35,6 +36,7 @@ interface AuthViewProps {
   onSuccess?: () => void;
   onClose?: () => void;
   onAvatarChange?: (avatarUrl: string) => void;
+  promptReason?: string | null;
 }
 
 const AVATAR_PRESETS = [
@@ -46,7 +48,7 @@ const AVATAR_PRESETS = [
   { label: 'Heart', emoji: '❤️' },
 ];
 
-export default function AuthView({ currentUser, onSuccess, onClose, onAvatarChange }: AuthViewProps) {
+export default function AuthView({ currentUser, onSuccess, onClose, onAvatarChange, promptReason }: AuthViewProps) {
   const [tab, setTab] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -601,6 +603,14 @@ export default function AuthView({ currentUser, onSuccess, onClose, onAvatarChan
               : 'Sign in to sync your study notes and highlights across all devices'}
           </p>
         </div>
+
+        {/* Contextual Auth Gate Reason Banner */}
+        {promptReason && !isForgotPassword && (
+          <div className="mb-5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-medium flex items-center gap-2.5 shadow-xs">
+            <Sparkles className="w-4 h-4 shrink-0 text-amber-500 animate-pulse" />
+            <span className="leading-relaxed">{promptReason}</span>
+          </div>
+        )}
 
         {/* Google Material 3 Segmented Switcher */}
         {!isForgotPassword && (

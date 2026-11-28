@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LogosBridge Controlled Guest Mode Preview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .cinzel { font-family: 'Cinzel', serif; }
+    .serif-text { font-family: 'Lora', serif; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
+
+  <div class="max-w-md w-full bg-[#1e1f20] border border-zinc-800 rounded-[32px] shadow-2xl p-6 sm:p-8 relative overflow-hidden">
+    <!-- Brand Crest -->
+    <div class="text-center mb-5">
+      <div class="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center mx-auto mb-3 shadow-lg shadow-amber-500/10 text-2xl">
+        🏛️
+      </div>
+      <h2 class="text-xl font-black tracking-tight text-zinc-100">
+        LogosBridge Account
+      </h2>
+      <p class="text-xs font-serif italic text-amber-400 font-semibold mt-1">
+        “Bridging the gap between evidence and assurance”
+      </p>
+    </div>
+
+    <!-- Contextual Gate Banner -->
+    <div id="gateBanner" class="mb-5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-medium flex items-center gap-2.5 shadow-sm">
+      <span class="text-amber-400 text-base animate-pulse">✨</span>
+      <span id="gateReasonText" class="leading-relaxed">Sign in or create a free account to attach and save personal lexical meanings.</span>
+    </div>
+
+    <!-- Segmented Switcher -->
+    <div class="flex p-1 bg-zinc-800/80 rounded-2xl mb-5 border border-zinc-700/50">
+      <button class="flex-1 py-2 text-xs font-bold rounded-xl bg-[#2b2c2e] text-white shadow-sm">Sign In</button>
+      <button class="flex-1 py-2 text-xs font-bold rounded-xl text-zinc-400 hover:text-white">Create Account</button>
+    </div>
+
+    <!-- Demo Inputs -->
+    <div class="space-y-3.5 mb-5">
+      <div>
+        <label class="block text-xs font-bold text-zinc-400 mb-1 pl-1">Email Address</label>
+        <input type="email" placeholder="reader@example.com" class="w-full bg-[#121316] border border-zinc-700/80 text-zinc-100 rounded-2xl px-4 py-2.5 text-xs focus:outline-none focus:border-amber-500" readonly>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-zinc-400 mb-1 pl-1">Password</label>
+        <input type="password" value="••••••••" class="w-full bg-[#121316] border border-zinc-700/80 text-zinc-100 rounded-2xl px-4 py-2.5 text-xs focus:outline-none focus:border-amber-500" readonly>
+      </div>
+    </div>
+
+    <!-- Sign In CTA -->
+    <button class="w-full py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 active:scale-95 transition-all mb-3">
+      Sign In & Continue
+    </button>
+
+    <!-- Dismiss to Guest Reading -->
+    <button class="w-full py-2 text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition-colors">
+      Skip & Continue Reading as Guest →
+    </button>
+  </div>
+
+  <!-- Interactive Reason Simulator -->
+  <div class="mt-6 max-w-md w-full bg-slate-800/80 border border-slate-700 rounded-2xl p-4 text-xs">
+    <span class="text-zinc-400 uppercase tracking-wider font-bold block mb-2">Simulate Gated Triggers:</span>
+    <div class="flex flex-wrap gap-2">
+      <button onclick="setReason('Sign in or create a free account to attach custom lexical meanings.')" class="px-2.5 py-1 rounded-lg bg-zinc-700 hover:bg-amber-600/30 text-zinc-200 hover:text-amber-300 border border-zinc-600 transition-colors">
+        ✦ Lexical Gloss
+      </button>
+      <button onclick="setReason('Sign in or create a free account to write and save personal theological notes & reflections.')" class="px-2.5 py-1 rounded-lg bg-zinc-700 hover:bg-amber-600/30 text-zinc-200 hover:text-amber-300 border border-zinc-600 transition-colors">
+        ✍️ Notes & Reflections
+      </button>
+      <button onclick="setReason('Sign in or create a free account to save verse highlights across devices.')" class="px-2.5 py-1 rounded-lg bg-zinc-700 hover:bg-amber-600/30 text-zinc-200 hover:text-amber-300 border border-zinc-600 transition-colors">
+        🎨 Highlights
+      </button>
+    </div>
+  </div>
+
+  <script>
+    function setReason(txt) {
+      document.getElementById('gateReasonText').textContent = txt;
+    </div>
+  </script>
+</body>
+</html>
