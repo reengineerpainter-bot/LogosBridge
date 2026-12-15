@@ -5,8 +5,14 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, X, Compass, Loader2 } from 'lucide-react';
+import { Search, X, Compass, Loader2, Languages } from 'lucide-react';
 import { loadBundledKjvDataset, normalizeBookName } from '../utils/offlineBibleStorage';
+import {
+  getTransliterationIndex,
+  getTransliterationIndexSync,
+  queryTransliterationIndex,
+  type TransliterationIndex,
+} from '../utils/transliterationIndex';
 
 interface VerseSearchResult {
   book: string;
@@ -14,6 +20,7 @@ interface VerseSearchResult {
   verse: number;
   text: string;
   score: number;
+  matchedViaTranslit?: boolean;
 }
 
 interface VerseSearchModalProps {
@@ -30,6 +37,14 @@ const QUICK_SUGGESTIONS = [
   'valley shadow',
   'bread of life',
   'faith hope love',
+  // Greek transliterations
+  'logos',
+  'agape',
+  'eimi',
+  // Hebrew transliterations
+  'bara',
+  'elohim',
+  'chesed',
 ];
 
 export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
@@ -42,11 +57,19 @@ export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [dataset, setDataset] = useState<Record<string, string[][]> | null>(null);
   const [isLoadingDataset, setIsLoadingDataset] = useState(false);
+
+  // Transliteration index state
+  const [translitIndex, setTranslitIndex] = useState<TransliterationIndex | null>(
+    () => getTransliterationIndexSync()
+  );
+  const [isLoadingTranslit, setIsLoadingTranslit] = useState(false);
+
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Load KJV dataset in background on modal open
+  // Load KJV dataset + kick off transliteration index build on modal open
   useEffect(() => {
     if (isOpen) {
+      // 1. KJV dataset
       if (!dataset) {
         setIsLoadingDataset(true);
         loadBundledKjvDataset()
@@ -56,6 +79,18 @@ export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
           .catch((err) => console.warn('[VerseSearchModal] dataset load notice:', err))
           .finally(() => setIsLoadingDataset(false));
       }
+
+      // 2. Transliteration index (background, non-blocking)
+      if (!translitIndex) {
+        setIsLoadingTranslit(true);
+        getTransliterationIndex()
+          .then((idx) => {
+            setTranslitIndex(idx);
+          })
+          .catch((err) => console.warn('[VerseSearchModal] translit index notice:', err))
+          .finally(() => setIsLoadingTranslit(false));
+      }
+
       setTimeout(() => {
         inputRef.current?.focus();
       }, 150);
@@ -72,6 +107,18 @@ export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
     }, 120);
     return () => clearTimeout(timer);
   }, [query]);
+
+  /**
+   * Heuristic: does the query look like a transliteration attempt?
+   * Returns true if the query consists only of Latin characters (a-z / A-Z)
+   * with no spaces — typical for single-word Greek/Hebrew transliterations
+   * like "logos", "agape", "bara", "eimi".
+   * Multi-word queries always get translit-checked regardless.
+   */
+  const looksLikeTranslit = (q: string): boolean => {
+    const clean = q.trim();
+    return /^[a-zA-Z]+$/.test(clean) || clean.split(/\s+/).every((w) => /^[a-zA-Z]+$/.test(w));
+  };
 
   // Google-style phrase & token ranking search engine
   const results = useMemo<VerseSearchResult[]>(() => {
@@ -99,6 +146,15 @@ export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
       }
     }
 
+    // --- Priority 4: Transliteration match (build verse-key → translit score map) ---
+    const translitScores = new Map<string, number>();
+    if (translitIndex && looksLikeTranslit(debouncedQuery)) {
+      const matches = queryTransliterationIndex(tokens, translitIndex, true);
+      for (const [key, score] of matches) {
+        translitScores.set(key, score);
+      }
+    }
+
     const matches: VerseSearchResult[] = [];
 
     for (const [book, chapters] of Object.entries(dataset)) {
@@ -116,6 +172,7 @@ export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
 
           const textLower = text.toLowerCase();
           let score = 0;
+          let matchedViaTranslit = false;
 
           // Priority 1: Direct reference query pin
           if (directRefBook && directRefBook === book && directRefChapter === chapterNum) {
@@ -152,6 +209,14 @@ export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
             score += 80;
           }
 
+          // Priority 4: Transliteration index match
+          const verseKey = `${book}|${chapterNum}|${verseNum}`;
+          const tScore = translitScores.get(verseKey) ?? 0;
+          if (tScore > 0) {
+            score += tScore;
+            matchedViaTranslit = true;
+          }
+
           if (score > 0) {
             matches.push({
               book,
@@ -159,6 +224,7 @@ export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
               verse: verseNum,
               text,
               score,
+              matchedViaTranslit,
             });
           }
         }
@@ -170,7 +236,7 @@ export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
 
     // Limit to top 50 results for optimal performance
     return matches.slice(0, 50);
-  }, [dataset, debouncedQuery]);
+  }, [dataset, translitIndex, debouncedQuery]);
 
   // Token highlighter helper for clean visual feedback
   const highlightTokens = (text: string, searchStr: string) => {
@@ -204,6 +270,8 @@ export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
 
   if (!isOpen) return null;
 
+  const isLoading = isLoadingDataset;
+
   return (
     <AnimatePresence>
       <motion.div
@@ -235,7 +303,7 @@ export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search..."
+              placeholder="Search scripture or type a Greek/Hebrew word (e.g. logos, agape, bara)…"
               className="flex-1 bg-transparent border-0 focus:outline-none focus:ring-0 text-sm sm:text-base font-sans placeholder:text-zinc-400 py-1"
             />
             {query && (
@@ -283,29 +351,45 @@ export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
             </div>
           )}
 
+          {/* Transliteration index status bar (subtle, only while building) */}
+          {isLoadingTranslit && query && (
+            <div className="px-4 py-1.5 flex items-center gap-2 text-[11px] font-mono text-indigo-500 dark:text-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/20 border-b border-indigo-100 dark:border-indigo-900/30">
+              <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+              <span>Indexing original language texts for transliteration search…</span>
+            </div>
+          )}
+
           {/* Results List Surface */}
           <div className="flex-1 overflow-y-auto overscroll-contain p-2 sm:p-3 divide-y divide-black/[0.04] dark:divide-white/[0.04]">
-            {isLoadingDataset && (
+            {isLoading && (
               <div className="py-12 flex flex-col items-center justify-center text-zinc-400 gap-2">
                 <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
                 <span className="text-xs font-mono">Indexing Holy Scriptures...</span>
               </div>
             )}
 
-            {!isLoadingDataset && query.trim().length >= 2 && results.length === 0 && (
+            {!isLoading && query.trim().length >= 2 && results.length === 0 && (
               <div className="py-12 text-center text-zinc-400 font-sans space-y-1">
                 <p className="text-sm font-medium">No scriptural verses found matching "{query}"</p>
+                {isLoadingTranslit && (
+                  <p className="text-xs text-indigo-400 mt-1">
+                    Original language index is still loading — translit results will appear shortly.
+                  </p>
+                )}
               </div>
             )}
 
-            {!isLoadingDataset && !query && (
+            {!isLoading && !query && (
               <div className="py-12 text-center text-zinc-400 font-sans space-y-1">
                 <Compass className="w-8 h-8 mx-auto opacity-30 mb-2" />
                 <p className="text-sm font-medium">Search scripture verses</p>
+                <p className="text-xs opacity-60 mt-1">
+                  English text <span className="mx-1">·</span> Greek transliteration <span className="mx-1">·</span> Hebrew transliteration
+                </p>
               </div>
             )}
 
-            {!isLoadingDataset && results.length > 0 && (
+            {!isLoading && results.length > 0 && (
               <>
                 <div className="px-2 py-1.5 flex items-center justify-between text-[11px] font-mono font-semibold uppercase tracking-wider text-zinc-400">
                   <span>Results</span>
@@ -322,11 +406,20 @@ export const VerseSearchModal: React.FC<VerseSearchModalProps> = ({
                     }}
                     className="w-full text-left p-3 rounded-xl transition-all cursor-pointer flex flex-col gap-1 hover:bg-amber-50/60 dark:hover:bg-amber-950/20 active:scale-[0.99] group"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-mono font-bold tracking-tight uppercase text-amber-600 dark:text-amber-400 group-hover:underline">
                         {res.book} {res.chapter}:{res.verse}
                       </span>
-                      <span className="text-[10px] font-mono text-zinc-400 opacity-60">KJV</span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {/* Transliteration match badge */}
+                        {res.matchedViaTranslit && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/40">
+                            <Languages className="w-2.5 h-2.5" />
+                            orig. lang.
+                          </span>
+                        )}
+                        <span className="text-[10px] font-mono text-zinc-400 opacity-60">KJV</span>
+                      </div>
                     </div>
                     <p className="font-serif text-sm sm:text-base leading-relaxed text-zinc-800 dark:text-zinc-200 line-clamp-3">
                       "{highlightTokens(res.text, debouncedQuery)}"

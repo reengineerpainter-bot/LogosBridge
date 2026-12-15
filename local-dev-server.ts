@@ -10,7 +10,7 @@ import { WebSocket as WsBridgeClient, WebSocketServer as WsBridgeServer } from '
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const HTTPS_PORT = 3443;
 const RTMP_WS_PORT = PORT === 8080 ? 8089 : 8080;
-const RTMP_WSS_PORT = (HTTPS_PORT === 8443 || PORT === 8443) ? 8449 : 8443;
+const RTMP_WSS_PORT = (Number(HTTPS_PORT) === 8443 || PORT === 8443) ? 8449 : 8443;
 
 async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
