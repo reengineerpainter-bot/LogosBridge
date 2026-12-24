@@ -18,17 +18,34 @@ async function generateWinIcon() {
     fs.mkdirSync(buildDir, { recursive: true });
   }
 
-  console.log('[Icon Generator] Resizing Sacred Crest logo for Windows .ico...');
-  
+  console.log('[Icon Generator] Generating pure-black Bible tile icon for Windows .ico and favicon.ico...');
+
+  const trimmedEmblem = await sharp(sourcePath).trim().toBuffer();
+
   // High-fidelity standard Windows icon sizes
   const sizes = [256, 128, 64, 48, 32, 16];
   const pngBuffers = [];
 
   for (const size of sizes) {
-    const buf = await sharp(sourcePath)
-      .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    const innerSize = Math.max(10, Math.round(size * 0.80));
+    const innerBuf = await sharp(trimmedEmblem)
+      .resize(innerSize, innerSize, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
       .png()
       .toBuffer();
+    const pad = Math.floor((size - innerSize) / 2);
+
+    const buf = await sharp({
+      create: {
+        width: size,
+        height: size,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 1 }
+      }
+    })
+      .composite([{ input: innerBuf, top: pad, left: pad }])
+      .png()
+      .toBuffer();
+
     pngBuffers.push({ size, buf });
   }
 
@@ -61,18 +78,21 @@ async function generateWinIcon() {
   const finalIcoBuffer = Buffer.concat([
     header,
     ...dirEntries,
-    ...pngBuffers.map(p => p.buf)
+    ...pngBuffers.map((p) => p.buf)
   ]);
 
   fs.writeFileSync(targetIco, finalIcoBuffer);
   console.log(`[Icon Generator] Successfully generated Windows icon at: ${targetIco} (${finalIcoBuffer.length} bytes)`);
 
-  // Also save in public/icon.ico for local browser/electron fallbacks
-  const publicIco = path.join(__dirname, '..', 'public', 'icon.ico');
-  fs.writeFileSync(publicIco, finalIcoBuffer);
+  // Save in public/icon.ico and public/favicon.ico for browser/electron fallbacks
+  const publicDir = path.join(__dirname, '..', 'public');
+  if (fs.existsSync(publicDir)) {
+    fs.writeFileSync(path.join(publicDir, 'icon.ico'), finalIcoBuffer);
+    fs.writeFileSync(path.join(publicDir, 'favicon.ico'), finalIcoBuffer);
+  }
 }
 
-generateWinIcon().catch(err => {
+generateWinIcon().catch((err) => {
   console.warn('[Icon Generator] Non-fatal warning:', err.message);
   process.exit(0);
 });
