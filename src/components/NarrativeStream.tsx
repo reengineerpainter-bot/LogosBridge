@@ -397,25 +397,26 @@ export const NarrativeStream: React.FC<NarrativeStreamProps> = ({
                       {/* 3 Action Icons Wrapped in a Sleek Tactile Pill — Revealed on Double-Tap */}
                       {(activeShareVerse === v.verseNumber || activeDraftVerse === v.verseNumber) && (
                         <span
-                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 mx-1.5 align-middle select-none rounded-full border shadow-xs backdrop-blur-md transition-all duration-200 bg-neutral-100/95 dark:bg-[#28221c]/95 border-neutral-300/80 dark:border-[#44382f]"
+                          className="inline-flex flex-wrap items-center justify-center max-w-full gap-1 px-2 py-1 mx-1 my-1 align-middle select-none rounded-full border shadow-md shadow-black/10 dark:shadow-black/40 backdrop-blur-md transition-all duration-200 bg-white/95 dark:bg-[#241e19]/95 border-neutral-300/90 dark:border-[#4c3e33]"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {/* 1. Share Icon */}
                           <button
                             type="button"
                             onClick={(e) => handleShareSingleVerse(e, v, textContent)}
-                            className="p-1 rounded-full text-zinc-600 hover:text-black hover:bg-neutral-200/70 dark:text-[#c4b9aa] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27] transition-all active:scale-90 cursor-pointer"
+                            className="min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] p-2 sm:p-1.5 flex items-center justify-center rounded-full text-zinc-700 hover:text-black hover:bg-neutral-200/80 dark:text-[#d5cab9] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27] transition-all active:scale-95 cursor-pointer"
                             title="Share Verse"
+                            aria-label="Share Verse"
                           >
                             {shareFeedbackVerse === v.verseNumber ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                              <Check className="w-5 h-5 sm:w-4 sm:h-4 text-emerald-500" />
                             ) : (
-                              <Share2 className="w-3.5 h-3.5" />
+                              <Share2 className="w-5 h-5 sm:w-4 sm:h-4" />
                             )}
                           </button>
 
-                          {/* Micro Divider */}
-                          <span className="w-px h-3 bg-neutral-300 dark:bg-[#44382f]" />
+                          {/* Divider */}
+                          <span className="w-px h-5 sm:h-4 bg-neutral-300/80 dark:bg-[#44382f]/80" />
 
                           {/* 2. Cross-Reference Icon */}
                           <button
@@ -428,18 +429,19 @@ export const NarrativeStream: React.FC<NarrativeStreamProps> = ({
                                 setInlineContextRef?.(null);
                               }
                             }}
-                            className={`p-1 rounded-full hover:bg-neutral-200/70 dark:hover:bg-[#382e27] transition-all active:scale-90 cursor-pointer ${
+                            className={`min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] p-2 sm:p-1.5 flex items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer ${
                               isCrossRefOpen
-                                ? 'text-cyan-600 dark:text-cyan-400 font-bold'
-                                : 'text-zinc-600 hover:text-black dark:text-[#c4b9aa] dark:hover:text-[#faf6f0]'
+                                ? 'text-cyan-600 bg-cyan-500/15 dark:text-cyan-400 font-bold'
+                                : 'text-zinc-700 hover:text-black hover:bg-neutral-200/80 dark:text-[#d5cab9] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27]'
                             }`}
                             title="Cross-References"
+                            aria-label="Cross-References"
                           >
-                            <Link2 className="w-3.5 h-3.5" />
+                            <Link2 className="w-5 h-5 sm:w-4 sm:h-4" />
                           </button>
 
-                          {/* Micro Divider */}
-                          <span className="w-px h-3 bg-neutral-300 dark:bg-[#44382f]" />
+                          {/* Divider */}
+                          <span className="w-px h-5 sm:h-4 bg-neutral-300/80 dark:bg-[#44382f]/80" />
 
                           {/* 3. Open Note Icon */}
                           <button
@@ -451,14 +453,15 @@ export const NarrativeStream: React.FC<NarrativeStreamProps> = ({
                                 [v.verseNumber]: !prev[v.verseNumber],
                               }));
                             }}
-                            className={`p-1 rounded-full hover:bg-neutral-200/70 dark:hover:bg-[#382e27] transition-all active:scale-90 cursor-pointer ${
+                            className={`min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] p-2 sm:p-1.5 flex items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer ${
                               expandedNoteVerses[v.verseNumber]
-                                ? 'text-amber-600 dark:text-amber-400 font-bold'
-                                : 'text-zinc-600 hover:text-black dark:text-[#c4b9aa] dark:hover:text-[#faf6f0]'
+                                ? 'text-amber-600 bg-amber-500/15 dark:text-amber-400 font-bold'
+                                : 'text-zinc-700 hover:text-black hover:bg-neutral-200/80 dark:text-[#d5cab9] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27]'
                             }`}
                             title={expandedNoteVerses[v.verseNumber] ? "Close Note" : "Open Note"}
+                            aria-label={expandedNoteVerses[v.verseNumber] ? "Close Note" : "Open Note"}
                           >
-                            <MessageSquare className="w-3.5 h-3.5" />
+                            <MessageSquare className="w-5 h-5 sm:w-4 sm:h-4" />
                           </button>
                         </span>
                       )}

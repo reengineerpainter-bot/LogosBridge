@@ -85,11 +85,13 @@ import { getWordMorphology, getContextualLemmaAction, getParentLemma } from './u
 import { StrongsWordStudyModal, queryWordStudy } from './components/StrongsWordStudyModal';
 import { getEnhancedStrongsEntry } from './utils/strongsLexiconEngine';
 import {
+  getUserLexiconEntry,
   getUserLexiconMeaning,
   saveUserLexiconMeaning,
   removeUserLexiconMeaning,
   subscribeToUserLexiconUpdates
 } from './utils/userLexiconEngine';
+import { WordLexiconNoteBox } from './components/WordLexiconNoteBox';
 import { ParsingTagModal, DecodedMorphology, decodeGrammarTag } from './components/ParsingTagModal';
 import { InterlinearVerseRow } from './components/InterlinearVerseRow';
 import { UnifiedReaderDock } from './components/navigation/UnifiedReaderDock';
@@ -3512,9 +3514,8 @@ export default function App() {
 
   const removeCrossRef = (refStr?: string) => {
     if (refStr) {
-      if (activeDraftVerse) {
-        removeUserCrossReference(selectedBook, selectedChapter, activeDraftVerse, refStr);
-      }
+      // Only dismiss the preview card; permanent deletion from the saved list
+      // is handled exclusively by the dedicated delete button on each "+ Ref" chip.
       setAttachedCrossRefs((prev) => prev.filter((item) => item.ref !== refStr));
       if (inlineContextRef === refStr) setInlineContextRef(null);
     } else {
@@ -7595,9 +7596,13 @@ export default function App() {
                       {/* Vertical Micro Separator */}
                       <span className="w-px h-3.5 bg-neutral-300 dark:bg-neutral-700 shrink-0 select-none mx-0.5" />
 
-                      {/* Personal Lexical Meaning Side-by-Side Pill */}
+                      {/* Personal Word Note Icon Trigger */}
                       {(() => {
-                        const customMeaning = getUserLexiconMeaning(activeWordObj.n);
+                        const userEntry = getUserLexiconEntry(activeWordObj.n);
+                        const customMeaning = userEntry?.meaning || null;
+                        const hasWordNote = Boolean(userEntry?.note && userEntry.note.trim());
+                        const refCount = userEntry?.crossRefs?.length || 0;
+                        const hasAnyData = Boolean(customMeaning || hasWordNote || refCount > 0);
                         return (
                           <button
                             type="button"
@@ -7605,20 +7610,24 @@ export default function App() {
                               e.stopPropagation();
                               handleToggleQuickEditUserLexicon(activeWordObj.n);
                             }}
-                            className={`flex items-center gap-1 shrink-0 px-1.5 py-0.5 rounded text-[11px] sm:text-xs font-serif italic transition-all cursor-pointer active:scale-95 ${
-                              customMeaning
-                                ? 'bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-200 hover:bg-amber-500/25'
-                                : 'border border-dashed border-neutral-300 dark:border-neutral-700 text-neutral-400 hover:text-amber-600 dark:hover:text-amber-300 hover:border-amber-500/40'
+                            className={`relative inline-flex items-center justify-center shrink-0 w-7 h-7 sm:w-6 sm:h-6 rounded-full transition-all cursor-pointer active:scale-95 ${
+                              activeQuickEditStrongs === activeWordObj.n
+                                ? 'bg-neutral-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-xs'
+                                : hasAnyData
+                                ? 'bg-neutral-900/10 text-neutral-900 hover:bg-neutral-900/20 dark:bg-white/15 dark:text-zinc-100 dark:hover:bg-white/25'
+                                : 'text-neutral-500 hover:text-neutral-900 hover:bg-neutral-200/70 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/10'
                             }`}
-                            title={customMeaning ? `Personal gloss: "${customMeaning}" (Tap to edit)` : "Attach your personal meaning to this word"}
+                            aria-label="Personal meaning, note & cross-references"
+                            title={
+                              customMeaning
+                                ? `My note: "${customMeaning}" (Tap to open)`
+                                : 'Personal meaning, note & cross-references'
+                            }
                           >
-                            <span className="font-mono text-[9px] text-amber-600 dark:text-amber-400 font-bold uppercase not-italic tracking-wider flex items-center gap-0.5">
-                              <span>✦</span> Mine:
-                            </span>
-                            <span className="truncate max-w-[110px] sm:max-w-[160px] font-semibold">
-                              {customMeaning ? `"${customMeaning}"` : '+ Add'}
-                            </span>
-                            <span className="text-[10px] opacity-70 not-italic">✎</span>
+                            <Edit3 className="w-3.5 h-3.5" />
+                            {hasAnyData && activeQuickEditStrongs !== activeWordObj.n && (
+                              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-neutral-900 dark:bg-zinc-100 ring-1 ring-white dark:ring-[#181512]" />
+                            )}
                           </button>
                         );
                       })()}
@@ -7649,47 +7658,21 @@ export default function App() {
                 )}
               </div>
 
-              {/* Inline Quick-Edit for User Attached Meaning */}
+              {/* 3-Section Personal Word Meaning, Study Note & Cross-Reference Box */}
               {isVerseActive && activeWordObj && activeQuickEditStrongs === activeWordObj.n && (
-                <div 
-                  onClick={(e) => e.stopPropagation()}
-                  className="px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5 transition-all bg-amber-500/10 border-amber-500/30 text-xs shadow-xs"
-                >
-                  <span className="font-mono text-[10px] text-amber-600 dark:text-amber-400 font-bold uppercase shrink-0">
-                    ✦ {activeWordObj.n}:
-                  </span>
-                  <input
-                    type="text"
-                    value={activeQuickEditText}
-                    onChange={(e) => setActiveQuickEditText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        handleSaveQuickEditUserLexicon(activeWordObj.n);
-                      }
-                    }}
-                    placeholder={`My personal meaning for ${activeWordObj.t || activeWordObj.w}...`}
-                    className={`flex-1 text-xs px-2.5 py-1 rounded-lg border font-serif italic focus:outline-none ${
-                      theme === 'light'
-                        ? 'bg-white border-amber-400 text-neutral-900 placeholder:text-neutral-400'
-                        : 'bg-slate-950 border-amber-500/50 text-amber-200 placeholder:text-neutral-600'
-                    }`}
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleSaveQuickEditUserLexicon(activeWordObj.n)}
-                    className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 transition-all active:scale-95 cursor-pointer shrink-0"
-                  >
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveQuickEditStrongs(null)}
-                    className="p-1 text-xs rounded-lg text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 cursor-pointer shrink-0"
-                  >
-                    ✕
-                  </button>
-                </div>
+                <WordLexiconNoteBox
+                  strongsNumber={activeWordObj.n}
+                  originalWord={activeWordObj.w}
+                  englishGloss={activeWordObj.t}
+                  verseNumber={v.verseNumber}
+                  currentReference={currentVerseRef}
+                  theme={theme}
+                  onClose={() => setActiveQuickEditStrongs(null)}
+                  onNavigateToReference={(book, chapter, verse) => {
+                    navigateToSidebarVerse(book, chapter, verse);
+                    setActiveQuickEditStrongs(null);
+                  }}
+                />
               )}
 
               {/* Flowing Manuscript Words Container & KJV English Text via InterlinearVerseRow */}
@@ -7734,25 +7717,26 @@ export default function App() {
                 }}
                 actionPillNode={(activeStudyActionVerse === v.verseNumber || isDrafting) && (
                   <span
-                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 mx-1.5 align-middle select-none rounded-full border shadow-xs backdrop-blur-md transition-all duration-200 bg-neutral-100/95 dark:bg-[#28221c]/95 border-neutral-300/80 dark:border-[#44382f]"
+                    className="inline-flex flex-wrap items-center justify-center max-w-full gap-1 px-2 py-1 mx-1 my-1 align-middle select-none rounded-full border shadow-md shadow-black/10 dark:shadow-black/40 backdrop-blur-md transition-all duration-200 bg-white/95 dark:bg-[#241e19]/95 border-neutral-300/90 dark:border-[#4c3e33]"
                     onClick={(e) => e.stopPropagation()}
                   >
                     {/* 1. Share Icon */}
                     <button
                       type="button"
                       onClick={(e) => handleStudyShareVerse(e, v.verseNumber, thirdLineText)}
-                      className="p-1 rounded-full text-zinc-600 hover:text-black hover:bg-neutral-200/70 dark:text-[#c4b9aa] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27] transition-all active:scale-90 cursor-pointer"
+                      className="min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] p-2 sm:p-1.5 flex items-center justify-center rounded-full text-zinc-700 hover:text-black hover:bg-neutral-200/80 dark:text-[#d5cab9] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27] transition-all active:scale-95 cursor-pointer"
                       title="Share Verse"
+                      aria-label="Share Verse"
                     >
                       {studyShareFeedbackVerse === v.verseNumber ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        <Check className="w-5 h-5 sm:w-4 sm:h-4 text-emerald-500" />
                       ) : (
-                        <Share2 className="w-3.5 h-3.5" />
+                        <Share2 className="w-5 h-5 sm:w-4 sm:h-4" />
                       )}
                     </button>
 
-                    {/* Micro Divider */}
-                    <span className="w-px h-3 bg-neutral-300 dark:bg-[#44382f]" />
+                    {/* Divider */}
+                    <span className="w-px h-5 sm:h-4 bg-neutral-300/80 dark:bg-[#44382f]/80" />
 
                     {/* 2. Highlight Icon */}
                     <button
@@ -7761,26 +7745,27 @@ export default function App() {
                         e.stopPropagation();
                         cycleVerseColor(v.verseNumber);
                       }}
-                      className={`p-1 rounded-full transition-all active:scale-90 cursor-pointer ${
+                      className={`min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] p-2 sm:p-1.5 flex items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer ${
                         hColor === 'green'
-                          ? 'text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                          ? 'text-emerald-600 bg-emerald-500/15 hover:bg-emerald-500/25 dark:text-emerald-400'
                           : hColor === 'blue'
-                          ? 'text-cyan-500 hover:bg-cyan-50 dark:hover:bg-cyan-950/40'
+                          ? 'text-cyan-600 bg-cyan-500/15 hover:bg-cyan-500/25 dark:text-cyan-400'
                           : hColor === 'red'
-                          ? 'text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                          ? 'text-rose-600 bg-rose-500/15 hover:bg-rose-500/25 dark:text-rose-400'
                           : hColor === 'yellow'
-                          ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                          ? 'text-amber-600 bg-amber-500/15 hover:bg-amber-500/25 dark:text-amber-400'
                           : hColor === 'black'
-                          ? 'text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700'
-                          : 'text-zinc-600 hover:text-black hover:bg-neutral-200/70 dark:text-[#c4b9aa] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27]'
+                          ? 'text-zinc-900 bg-zinc-300/60 hover:bg-zinc-300 dark:text-zinc-100 dark:bg-zinc-700/70'
+                          : 'text-zinc-700 hover:text-black hover:bg-neutral-200/80 dark:text-[#d5cab9] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27]'
                       }`}
                       title={hColor && hColor !== 'none' ? `Highlight: ${hColor} (Tap to cycle)` : "Highlight Verse"}
+                      aria-label={hColor && hColor !== 'none' ? `Highlight: ${hColor} (Tap to cycle)` : "Highlight Verse"}
                     >
-                      <Highlighter className="w-3.5 h-3.5" />
+                      <Highlighter className="w-5 h-5 sm:w-4 sm:h-4" />
                     </button>
 
-                    {/* Micro Divider */}
-                    <span className="w-px h-3 bg-neutral-300 dark:bg-[#44382f]" />
+                    {/* Divider */}
+                    <span className="w-px h-5 sm:h-4 bg-neutral-300/80 dark:bg-[#44382f]/80" />
 
                     {/* 3. Cross-Reference Icon */}
                     <button
@@ -7798,18 +7783,19 @@ export default function App() {
                           }
                         }
                       }}
-                      className={`p-1 rounded-full hover:bg-neutral-200/70 dark:hover:bg-[#382e27] transition-all active:scale-90 cursor-pointer ${
+                      className={`min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] p-2 sm:p-1.5 flex items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer ${
                         isDrafting && isCrossRefOpen
-                          ? 'text-cyan-600 dark:text-cyan-400 font-bold'
-                          : 'text-zinc-600 hover:text-black dark:text-[#c4b9aa] dark:hover:text-[#faf6f0]'
+                          ? 'text-cyan-600 bg-cyan-500/15 dark:text-cyan-400 font-bold'
+                          : 'text-zinc-700 hover:text-black hover:bg-neutral-200/80 dark:text-[#d5cab9] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27]'
                       }`}
                       title="Cross-References"
+                      aria-label="Cross-References"
                     >
-                      <Link2 className="w-3.5 h-3.5" />
+                      <Link2 className="w-5 h-5 sm:w-4 sm:h-4" />
                     </button>
 
-                    {/* Micro Divider */}
-                    <span className="w-px h-3 bg-neutral-300 dark:bg-[#44382f]" />
+                    {/* Divider */}
+                    <span className="w-px h-5 sm:h-4 bg-neutral-300/80 dark:bg-[#44382f]/80" />
 
                     {/* 4. Open Note Icon */}
                     <button
@@ -7818,18 +7804,19 @@ export default function App() {
                         e.stopPropagation();
                         toggleStudyVerseNote(v.verseNumber, verseHighlight?.notes || '', cleanVerseNoteText);
                       }}
-                      className={`p-1 rounded-full hover:bg-neutral-200/70 dark:hover:bg-[#382e27] transition-all active:scale-90 cursor-pointer ${
+                      className={`min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] p-2 sm:p-1.5 flex items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer ${
                         hasNotes || isDrafting
-                          ? 'text-amber-600 dark:text-amber-400 font-bold'
-                          : 'text-zinc-600 hover:text-black dark:text-[#c4b9aa] dark:hover:text-[#faf6f0]'
+                          ? 'text-amber-600 bg-amber-500/15 dark:text-amber-400 font-bold'
+                          : 'text-zinc-700 hover:text-black hover:bg-neutral-200/80 dark:text-[#d5cab9] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27]'
                       }`}
                       title={isDrafting ? "Close Note" : "Open Note"}
+                      aria-label={isDrafting ? "Close Note" : "Open Note"}
                     >
-                      <MessageSquare className="w-3.5 h-3.5" fill={hasNotes ? "currentColor" : "none"} />
+                      <MessageSquare className="w-5 h-5 sm:w-4 sm:h-4" fill={hasNotes ? "currentColor" : "none"} />
                     </button>
 
-                    {/* Micro Divider */}
-                    <span className="w-px h-3 bg-neutral-300 dark:bg-[#44382f]" />
+                    {/* Divider */}
+                    <span className="w-px h-5 sm:h-4 bg-neutral-300/80 dark:bg-[#44382f]/80" />
 
                     {/* 5. Smart Office Assistant: Study Later Icon */}
                     <button
@@ -7838,18 +7825,23 @@ export default function App() {
                         e.stopPropagation();
                         handleToggleStudyLater(v.verseNumber, thirdLineText);
                       }}
-                      className={`p-1 rounded-full hover:bg-neutral-200/70 dark:hover:bg-[#382e27] transition-all active:scale-90 cursor-pointer ${
+                      className={`min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] p-2 sm:p-1.5 flex items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer ${
                         isVerseInStudyLater(selectedBook, selectedChapter, v.verseNumber)
-                          ? 'text-amber-500 bg-amber-500/20 font-bold'
-                          : 'text-zinc-600 hover:text-black dark:text-[#c4b9aa] dark:hover:text-[#faf6f0]'
+                          ? 'text-amber-600 bg-amber-500/20 dark:text-amber-400 font-bold'
+                          : 'text-zinc-700 hover:text-black hover:bg-neutral-200/80 dark:text-[#d5cab9] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27]'
                       }`}
                       title={
                         isVerseInStudyLater(selectedBook, selectedChapter, v.verseNumber)
                           ? "Remove from Daily Study Later Docket"
                           : "Remind Me Daily: Study Later"
                       }
+                      aria-label={
+                        isVerseInStudyLater(selectedBook, selectedChapter, v.verseNumber)
+                          ? "Remove from Daily Study Later Docket"
+                          : "Remind Me Daily: Study Later"
+                      }
                     >
-                      <Clock className="w-3.5 h-3.5" />
+                      <Clock className="w-5 h-5 sm:w-4 sm:h-4" />
                     </button>
                   </span>
                 )}
@@ -8515,25 +8507,26 @@ export default function App() {
                                   {textContent}
                                   {(cardActiveShareVerse === v.verseNumber || activeDraftVerse === v.verseNumber) && (
                                     <span
-                                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 mx-1.5 align-middle select-none rounded-full border shadow-xs backdrop-blur-md transition-all duration-200 bg-neutral-100/95 dark:bg-[#28221c]/95 border-neutral-300/80 dark:border-[#44382f]"
+                                      className="inline-flex flex-wrap items-center justify-center max-w-full gap-1 px-2 py-1 mx-1 my-1 align-middle select-none rounded-full border shadow-md shadow-black/10 dark:shadow-black/40 backdrop-blur-md transition-all duration-200 bg-white/95 dark:bg-[#241e19]/95 border-neutral-300/90 dark:border-[#4c3e33]"
                                       onClick={(e) => e.stopPropagation()}
                                     >
                                       {/* 1. Share Icon */}
                                       <button
                                         type="button"
                                         onClick={(e) => handleShareCardVerse(e, v)}
-                                        className="p-1 rounded-full text-zinc-600 hover:text-black hover:bg-neutral-200/70 dark:text-[#c4b9aa] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27] transition-all active:scale-90 cursor-pointer"
+                                        className="min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] p-2 sm:p-1.5 flex items-center justify-center rounded-full text-zinc-700 hover:text-black hover:bg-neutral-200/80 dark:text-[#d5cab9] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27] transition-all active:scale-95 cursor-pointer"
                                         title="Share Verse"
+                                        aria-label="Share Verse"
                                       >
                                         {cardShareFeedbackVerse === v.verseNumber ? (
-                                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                          <Check className="w-5 h-5 sm:w-4 sm:h-4 text-emerald-500" />
                                         ) : (
-                                          <Share2 className="w-3.5 h-3.5" />
+                                          <Share2 className="w-5 h-5 sm:w-4 sm:h-4" />
                                         )}
                                       </button>
 
-                                      {/* Micro Divider */}
-                                      <span className="w-px h-3 bg-neutral-300 dark:bg-[#44382f]" />
+                                      {/* Divider */}
+                                      <span className="w-px h-5 sm:h-4 bg-neutral-300/80 dark:bg-[#44382f]/80" />
 
                                       {/* 2. Cross-Reference Icon */}
                                       <button
@@ -8542,18 +8535,19 @@ export default function App() {
                                           e.stopPropagation();
                                           setIsCrossRefOpen(!isCrossRefOpen);
                                         }}
-                                        className={`p-1 rounded-full hover:bg-neutral-200/70 dark:hover:bg-[#382e27] transition-all active:scale-90 cursor-pointer ${
+                                        className={`min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] p-2 sm:p-1.5 flex items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer ${
                                           isCrossRefOpen
-                                            ? 'text-cyan-600 dark:text-cyan-400 font-bold'
-                                            : 'text-zinc-600 hover:text-black dark:text-[#c4b9aa] dark:hover:text-[#faf6f0]'
+                                            ? 'text-cyan-600 bg-cyan-500/15 dark:text-cyan-400 font-bold'
+                                            : 'text-zinc-700 hover:text-black hover:bg-neutral-200/80 dark:text-[#d5cab9] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27]'
                                         }`}
                                         title="Cross-References"
+                                        aria-label="Cross-References"
                                       >
-                                        <Link2 className="w-3.5 h-3.5" />
+                                        <Link2 className="w-5 h-5 sm:w-4 sm:h-4" />
                                       </button>
 
-                                      {/* Micro Divider */}
-                                      <span className="w-px h-3 bg-neutral-300 dark:bg-[#44382f]" />
+                                      {/* Divider */}
+                                      <span className="w-px h-5 sm:h-4 bg-neutral-300/80 dark:bg-[#44382f]/80" />
 
                                       {/* 3. Open Note Icon */}
                                       <button
@@ -8565,14 +8559,15 @@ export default function App() {
                                             [v.verseNumber]: !prev[v.verseNumber],
                                           }));
                                         }}
-                                        className={`p-1 rounded-full hover:bg-neutral-200/70 dark:hover:bg-[#382e27] transition-all active:scale-90 cursor-pointer ${
+                                        className={`min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] p-2 sm:p-1.5 flex items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer ${
                                           expandedNoteVerses[v.verseNumber]
-                                            ? 'text-amber-600 dark:text-amber-400 font-bold'
-                                            : 'text-zinc-600 hover:text-black dark:text-[#c4b9aa] dark:hover:text-[#faf6f0]'
+                                            ? 'text-amber-600 bg-amber-500/15 dark:text-amber-400 font-bold'
+                                            : 'text-zinc-700 hover:text-black hover:bg-neutral-200/80 dark:text-[#d5cab9] dark:hover:text-[#faf6f0] dark:hover:bg-[#382e27]'
                                         }`}
                                         title={expandedNoteVerses[v.verseNumber] ? "Close Note" : "Open Note"}
+                                        aria-label={expandedNoteVerses[v.verseNumber] ? "Close Note" : "Open Note"}
                                       >
-                                        <MessageSquare className="w-3.5 h-3.5" />
+                                        <MessageSquare className="w-5 h-5 sm:w-4 sm:h-4" />
                                       </button>
                                     </span>
                                   )}

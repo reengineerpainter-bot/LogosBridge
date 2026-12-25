@@ -9,11 +9,14 @@ import { X, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { VerseAnatomy, StrongsWordStudy, StrongsStudyDatabase } from '../types';
 import macroAnatomyData from '../data/macro_anatomy.json';
 import {
+  getUserLexiconEntry,
   getUserLexiconMeaning,
   saveUserLexiconMeaning,
   removeUserLexiconMeaning,
-  subscribeToUserLexiconUpdates
+  subscribeToUserLexiconUpdates,
+  type UserLexiconEntry,
 } from '../utils/userLexiconEngine';
+import { extractPlainTextFromNote } from './SamsungNotebookReflection';
 
 export type { VerseAnatomy, StrongsWordStudy, StrongsStudyDatabase };
 
@@ -91,15 +94,19 @@ export const StrongsWordStudyModal: React.FC<StrongsWordStudyModalProps> = ({
   const [selectedWordData, setSelectedWordData] = useState<StrongsWordStudy | null>(() => syncMatch.foundMicro);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [userMeaning, setUserMeaning] = useState<string | null>(() => getUserLexiconMeaning(cleanCode));
+  const [userEntry, setUserEntry] = useState<UserLexiconEntry | null>(() => getUserLexiconEntry(cleanCode));
   const [isEditingUserMeaning, setIsEditingUserMeaning] = useState<boolean>(false);
   const [draftUserMeaning, setDraftUserMeaning] = useState<string>('');
 
   useEffect(() => {
-    setUserMeaning(getUserLexiconMeaning(cleanCode));
+    const sync = () => {
+      const next = getUserLexiconEntry(cleanCode);
+      setUserEntry(next);
+      setUserMeaning(next?.meaning || null);
+    };
+    sync();
     setIsEditingUserMeaning(false);
-    return subscribeToUserLexiconUpdates(() => {
-      setUserMeaning(getUserLexiconMeaning(cleanCode));
-    });
+    return subscribeToUserLexiconUpdates(sync);
   }, [cleanCode, isOpen]);
 
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -323,12 +330,12 @@ export const StrongsWordStudyModal: React.FC<StrongsWordStudyModalProps> = ({
                   {/* Right Track: User Attached Meaning */}
                   <div className={`p-2.5 rounded-xl border space-y-1 ${
                     isLight 
-                      ? 'bg-amber-100/40 border-amber-300/80 shadow-2xs' 
-                      : 'bg-amber-500/10 border-amber-500/30'
+                      ? 'bg-neutral-50 border-neutral-200 shadow-2xs' 
+                      : 'bg-white/[0.04] border-neutral-800'
                   }`}>
                     <div className="flex items-center justify-between">
-                      <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1">
-                        <span>✦</span> My Gloss
+                      <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-neutral-600 dark:text-zinc-400 flex items-center gap-1">
+                        <Pencil className="w-2.5 h-2.5" /> My Gloss
                       </span>
                       {userMeaning && !isEditingUserMeaning && (
                         <div className="flex items-center gap-1.5">
@@ -342,7 +349,7 @@ export const StrongsWordStudyModal: React.FC<StrongsWordStudyModalProps> = ({
                               setDraftUserMeaning(userMeaning);
                               setIsEditingUserMeaning(true);
                             }}
-                            className="p-0.5 rounded text-neutral-500 hover:text-amber-600 dark:text-neutral-400 dark:hover:text-amber-300 cursor-pointer active:scale-90"
+                            className="p-0.5 rounded text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white cursor-pointer active:scale-90"
                             title="Edit personal gloss"
                           >
                             <Pencil className="w-3 h-3" />
@@ -378,8 +385,8 @@ export const StrongsWordStudyModal: React.FC<StrongsWordStudyModalProps> = ({
                           placeholder="Type your personal meaning..."
                           className={`w-full text-xs px-2 py-1 rounded-lg border font-serif italic focus:outline-none ${
                             isLight 
-                              ? 'bg-white border-amber-400 text-neutral-900' 
-                              : 'bg-slate-950 border-amber-500/50 text-amber-200'
+                              ? 'bg-white border-neutral-300 text-neutral-900' 
+                              : 'bg-neutral-950 border-neutral-700 text-zinc-100'
                           }`}
                           autoFocus
                         />
@@ -398,7 +405,7 @@ export const StrongsWordStudyModal: React.FC<StrongsWordStudyModalProps> = ({
                               setUserMeaning(draftUserMeaning.trim() || null);
                               setIsEditingUserMeaning(false);
                             }}
-                            className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500 text-slate-950 hover:bg-amber-400 cursor-pointer"
+                            className="text-[10px] font-bold px-2 py-0.5 rounded bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white cursor-pointer"
                           >
                             Save
                           </button>
@@ -406,7 +413,7 @@ export const StrongsWordStudyModal: React.FC<StrongsWordStudyModalProps> = ({
                       </div>
                     ) : userMeaning ? (
                       <p className={`text-xs font-serif italic font-bold leading-snug ${
-                        isLight ? 'text-amber-900' : 'text-amber-200'
+                        isLight ? 'text-neutral-900' : 'text-zinc-100'
                       }`}>
                         "{userMeaning}"
                       </p>
@@ -421,10 +428,35 @@ export const StrongsWordStudyModal: React.FC<StrongsWordStudyModalProps> = ({
                           setDraftUserMeaning('');
                           setIsEditingUserMeaning(true);
                         }}
-                        className="text-[11px] font-sans text-neutral-500 hover:text-amber-600 dark:text-neutral-400 dark:hover:text-amber-300 flex items-center gap-1 cursor-pointer py-0.5"
+                        className="text-[11px] font-sans text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white flex items-center gap-1 cursor-pointer py-0.5"
                       >
                         <span>+ Attach My Meaning</span>
                       </button>
+                    )}
+
+                    {/* Saved Word Study Note Preview & Cross-Reference Verses */}
+                    {userEntry && (userEntry.note?.trim() || (userEntry.crossRefs && userEntry.crossRefs.length > 0)) && (
+                      <div className="mt-2 pt-2 border-t border-neutral-200 dark:border-neutral-800 space-y-1.5">
+                        {userEntry.note && extractPlainTextFromNote(userEntry.note).trim() && (
+                          <p className={`text-[11px] leading-relaxed line-clamp-3 ${
+                            isLight ? 'text-neutral-700' : 'text-zinc-300'
+                          }`}>
+                            {extractPlainTextFromNote(userEntry.note)}
+                          </p>
+                        )}
+                        {userEntry.crossRefs && userEntry.crossRefs.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {userEntry.crossRefs.map((refStr) => (
+                              <span
+                                key={refStr}
+                                className="inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-neutral-200/70 text-neutral-800 dark:bg-white/10 dark:text-zinc-200 border border-neutral-300/70 dark:border-neutral-700"
+                              >
+                                {refStr}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
